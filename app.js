@@ -549,7 +549,7 @@ async function mostrarCliente(clienteRegistrado = null) {
         const type = String(vehicle.vehicle_type || "").toLowerCase();
         vehicleTypeSelect.value = type === "pick_up" ? "pickup" : type;
         plateInput.value = vehicle.license_plate || "";
-        if (selectedCategory && esCategoriaDeVehiculo(selectedCategory)) actualizarServiciosPorCategoria();
+        if (categorySelect.value && esCategoriaDeVehiculo(categorySelect.value)) actualizarServiciosPorCategoria();
       };
       picker.addEventListener("change", applyVehicle);
       applyVehicle();
