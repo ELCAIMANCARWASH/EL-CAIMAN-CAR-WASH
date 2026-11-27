@@ -232,6 +232,24 @@ function estiloBase() {
     `;
     document.head.appendChild(style);
   }
+  // Decoración temporal de diciembre 2026; desaparece automáticamente el 01/01/2027.
+  const panamaDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Panama", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  document.getElementById("ccw-xmas-decor")?.remove();
+  if (panamaDate >= "2026-12-01" && panamaDate <= "2026-12-31") {
+    const holidayStyle = document.getElementById("ccw-xmas-style") || document.createElement("style");
+    holidayStyle.id = "ccw-xmas-style";
+    holidayStyle.textContent = `
+      #ccw-xmas-decor{position:fixed;z-index:9999;top:0;left:0;right:0;pointer-events:none;text-align:center;padding:7px 8px;background:linear-gradient(90deg,rgba(16,37,29,.94),rgba(31,82,54,.94),rgba(16,37,29,.94));color:#fff4d6;font-size:clamp(12px,2.5vw,16px);font-weight:700;letter-spacing:1px;text-shadow:0 1px 4px #000;box-shadow:0 2px 10px rgba(0,0,0,.22);border-bottom:1px solid #c9a85b}
+      #ccw-xmas-decor .ccw-xmas-light{color:#f5d77e;animation:ccwXmasGlow 1.8s ease-in-out infinite alternate}
+      @keyframes ccwXmasGlow{from{opacity:.55}to{opacity:1;text-shadow:0 0 9px #ffe7a3}}
+      @media(prefers-reduced-motion:reduce){#ccw-xmas-decor .ccw-xmas-light{animation:none}}
+    `;
+    if (!holidayStyle.isConnected) document.head.appendChild(holidayStyle);
+    const decor = document.createElement("div");
+    decor.id = "ccw-xmas-decor";
+    decor.innerHTML = '<span>🎄</span> <span class="ccw-xmas-light">✨ FELICES FIESTAS ✨</span> <span>🎁</span> <span>❄️</span>';
+    document.body.appendChild(decor);
+  }
 }
 
 function cabecera(subtitulo) {
@@ -2110,8 +2128,8 @@ function mostrarPanelAdmin(profile) {
       <main class="ccw-admin-content">
       <header style="background:white;border:1px solid #d8e2dc;border-radius:12px;padding:16px"><h2 style="margin:0 0 6px">Bienvenida, ${escaparHTML(profile.full_name || "Administradora")}</h2><p style="margin:0">Sesión autenticada como administradora.</p></header>
       <section id="ccw-admin-notificaciones" class="ccw-admin-section" style="display:grid;gap:10px;background:#fff8e8;border-radius:12px;padding:16px">
-        <h3 style="margin:0">Notificaciones en este iPhone</h3>
-        <p style="margin:0">Activa las alertas de nuevas reservas en este dispositivo.</p>
+        <h3 style="margin:0">Notificaciones en este teléfono</h3>
+        <p style="margin:0">Activa las alertas de nuevas reservas y compras de certificados en este teléfono.</p>
         <button id="ccw-push-enable" type="button" style="padding:12px;background:#18764e;color:white;border:0;border-radius:8px;font-weight:bold">Activar notificaciones</button>
         <p id="ccw-push-message" role="status" style="margin:0"></p>
       </section>
