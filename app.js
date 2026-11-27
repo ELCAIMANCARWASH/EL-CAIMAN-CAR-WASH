@@ -1961,31 +1961,82 @@ function fechaHoyPanamaFinanzas() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+function fechaPanamaFinanzas(value) {
+  if (!value) return "";
+  return new Date(value).toLocaleDateString("en-CA", { timeZone: "America/Panama" });
+}
+function fechaDesdeDiaFinanzas(value) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day, 12, 0, 0);
+}
+function lunesSemanaFinanzas(dateString) {
+  const date = fechaDesdeDiaFinanzas(dateString);
+  const day = (date.getDay() + 6) % 7;
+  date.setDate(date.getDate() - day);
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+}
+function sumarFinanzas(rows, field) {
+  return rows.reduce((sum, row) => sum + Number(row[field] || 0), 0);
+}
 async function cargarGastosFinanzasAdmin() {
   const list = document.getElementById("ccw-finance-expenses-list");
   const message = document.getElementById("ccw-finance-message");
   if (!list) return;
-  list.innerHTML = "<p>Consultando gastos registrados…</p>";
+  message.textContent = "Consultando cobros, comisiones y gastos…";
   try {
-    const rows = await solicitudFinanzasAdmin("finance_expenses?select=id,expense_date,category,description,vendor,amount,payment_method,reference,created_at&order=expense_date.desc,created_at.desc&limit=100");
-    const expenses = Array.isArray(rows) ? rows : [];
-    const total = expenses.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+    const [payments, commissions, expenses] = await Promise.all([
+      solicitudFinanzasAdmin("appointment_payments?select=id,amount,payment_status,confirmed_at,recorded_at&payment_status=eq.confirmado&order=confirmed_at.asc&limit=5000"),
+      solicitudFinanzasAdmin("washer_commissions?select=id,commission_amount,commission_home_amount,status,created_at,paid_at&order=created_at.asc&limit=5000"),
+      solicitudFinanzasAdmin("finance_expenses?select=id,expense_date,category,description,vendor,amount,payment_method,reference,created_at&order=expense_date.desc&limit=5000")
+    ]);
+    const allPayments = Array.isArray(payments) ? payments : [];
+    const allCommissions = Array.isArray(commissions) ? commissions : [];
+    const allExpenses = Array.isArray(expenses) ? expenses : [];
+    const from = document.getElementById("ccw-finance-from").value || "2026-10-17";
+    const to = document.getElementById("ccw-finance-to").value || fechaHoyPanamaFinanzas();
+    if (from > to) throw new Error("La fecha inicial no puede ser posterior a la fecha final.");
+    const within = date => date && date >= from && date <= to;
+    const paidPayments = allPayments.filter(p => within(fechaPanamaFinanzas(p.confirmed_at || p.recorded_at)));
+    const paidCommissions = allCommissions.filter(c => c.status === "pagada" && within(fechaPanamaFinanzas(c.paid_at)));
+    const pendingCommissions = allCommissions.filter(c => ["pendiente_revision","pendiente_pago_cliente","a_pagar"].includes(c.status));
+    const rangeExpenses = allExpenses.filter(e => within(e.expense_date));
+    const income = sumarFinanzas(paidPayments,"amount");
+    const washerPaid = paidCommissions.reduce((sum,c) => sum + Number(c.commission_amount || 0) + Number(c.commission_home_amount || 0),0);
+    const expenseTotal = sumarFinanzas(rangeExpenses,"amount");
+    const pending = pendingCommissions.reduce((sum,c) => sum + Number(c.commission_amount || 0) + Number(c.commission_home_amount || 0),0);
+    const net = income - washerPaid - expenseTotal;
     const money = value => formatoPrecio(Number(value) || 0);
-    const methodNames = { efectivo: "Efectivo", yappy: "Yappy", ach: "ACH", tarjeta: "Tarjeta", otro: "Otro" };
-    const summary = document.getElementById("ccw-finance-expenses-total");
-    if (summary) summary.textContent = `Total de los últimos ${expenses.length} gastos registrados: ${money(total)}`;
-    list.innerHTML = expenses.map(row => `
-      <article style="background:white;border:1px solid #d8e2dc;border-radius:9px;padding:12px;display:grid;gap:5px">
-        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong>${escaparHTML(CCW_EXPENSE_CATEGORIES[row.category] || row.category)}</strong><strong>${money(row.amount)}</strong></div>
-        <div style="font-size:13px;color:#52655a">${escaparHTML(row.expense_date || "Sin fecha")} · ${escaparHTML(methodNames[row.payment_method] || row.payment_method || "Sin método")}</div>
-        <div>${escaparHTML(row.description || "")}</div>
-        ${row.vendor ? `<div><strong>Proveedor:</strong> ${escaparHTML(row.vendor)}</div>` : ""}
-        ${row.reference ? `<div><strong>Referencia/comprobante:</strong> ${escaparHTML(row.reference)}</div>` : ""}
-      </article>`).join("") || "<p>Todavía no hay gastos registrados.</p>";
-    if (message) message.textContent = `Gastos encontrados: ${expenses.length}.`;
+    document.getElementById("ccw-finance-income").textContent = money(income);
+    document.getElementById("ccw-finance-income-count").textContent = `${paidPayments.length} cobros confirmados`;
+    document.getElementById("ccw-finance-washer-paid").textContent = money(washerPaid);
+    document.getElementById("ccw-finance-washer-count").textContent = `${paidCommissions.length} comisiones pagadas`;
+    document.getElementById("ccw-finance-expenses").textContent = money(expenseTotal);
+    document.getElementById("ccw-finance-expense-count").textContent = `${rangeExpenses.length} gastos registrados`;
+    document.getElementById("ccw-finance-net").textContent = money(net);
+    document.getElementById("ccw-finance-pending").textContent = money(pending);
+    document.getElementById("ccw-finance-pending-count").textContent = `${pendingCommissions.length} comisiones pendientes · no descontadas de caja`;
+    const weeks = new Map();
+    const add = (date, key, amount) => {
+      if (!date) return;
+      const monday = lunesSemanaFinanzas(date);
+      if (!weeks.has(monday)) weeks.set(monday,{income:0,washer:0,expenses:0});
+      weeks.get(monday)[key] += amount;
+    };
+    paidPayments.forEach(p => add(fechaPanamaFinanzas(p.confirmed_at || p.recorded_at),"income",Number(p.amount)||0));
+    paidCommissions.forEach(c => add(fechaPanamaFinanzas(c.paid_at),"washer",Number(c.commission_amount||0)+Number(c.commission_home_amount||0)));
+    rangeExpenses.forEach(e => add(e.expense_date,"expenses",Number(e.amount)||0));
+    const weekly = [...weeks.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
+    document.getElementById("ccw-finance-weekly").innerHTML = weekly.map(([monday,v]) => {
+      const end = fechaDesdeDiaFinanzas(monday); end.setDate(end.getDate()+6);
+      const sunday = `${end.getFullYear()}-${String(end.getMonth()+1).padStart(2,"0")}-${String(end.getDate()).padStart(2,"0")}`;
+      const balance = v.income-v.washer-v.expenses;
+      return `<tr><td style="padding:9px;border-top:1px solid #e0e8e2">${escaparHTML(monday)} a ${escaparHTML(sunday)}</td><td style="padding:9px;border-top:1px solid #e0e8e2">${money(v.income)}</td><td style="padding:9px;border-top:1px solid #e0e8e2">${money(v.washer)}</td><td style="padding:9px;border-top:1px solid #e0e8e2">${money(v.expenses)}</td><td style="padding:9px;border-top:1px solid #e0e8e2;font-weight:bold">${money(balance)}</td></tr>`;
+    }).join("") || '<tr><td colspan="5" style="padding:12px">No hay movimientos en este período.</td></tr>';
+    const methodNames = {efectivo:"Efectivo",yappy:"Yappy",ach:"ACH",tarjeta:"Tarjeta",otro:"Otro"};
+    list.innerHTML = rangeExpenses.map(row => `<article style="background:white;border:1px solid #d8e2dc;border-radius:9px;padding:12px;display:grid;gap:5px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong>${escaparHTML(CCW_EXPENSE_CATEGORIES[row.category]||row.category)}</strong><strong>${money(row.amount)}</strong></div><div style="font-size:13px;color:#52655a">${escaparHTML(row.expense_date)} · ${escaparHTML(methodNames[row.payment_method]||row.payment_method||"")}</div><div>${escaparHTML(row.description||"")}</div>${row.vendor?`<div><strong>Proveedor:</strong> ${escaparHTML(row.vendor)}</div>`:""}${row.reference?`<div><strong>Referencia/comprobante:</strong> ${escaparHTML(row.reference)}</div>`:""}</article>`).join("") || "<p>Todavía no hay gastos registrados en este período.</p>";
+    message.textContent = `Período ${from} a ${to}. Disponible calculado con movimientos reales: ${money(net)}.`;
   } catch (error) {
-    list.innerHTML = "";
-    if (message) message.textContent = error.message || "No se pudieron consultar los gastos.";
+    message.textContent = error.message || "No se pudo cargar el resumen financiero.";
   }
 }
 
@@ -2069,13 +2120,36 @@ function mostrarPanelAdmin(profile) {
         <div id="ccw-commissions-list" style="display:grid;gap:8px"></div>
       </section>
       <section id="ccw-admin-finanzas" class="ccw-admin-section" style="display:grid;gap:12px;background:#edf5ef;border-radius:12px;padding:16px">
-        <h3 style="margin:0">Finanzas · Registro de gastos</h3>
-        <p style="margin:0">Registra los gastos operativos de EL CAIMÁN CAR WASH. Los registros se guardan en Supabase y solo pueden consultarlos administradores activos.</p>
+        <h3 style="margin:0">Finanzas · EL CAIMÁN CAR WASH</h3>
+        <p style="margin:0">Resumen de cobros confirmados, comisiones efectivamente pagadas a lavadores y gastos operativos registrados. Las comisiones pendientes se muestran por separado y no se descuentan de caja hasta pagarse.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+          <article style="background:white;border:1px solid #d8e2dc;border-radius:10px;padding:14px"><small>Ingresos cobrados</small><strong id="ccw-finance-income" style="display:block;font-size:25px;color:#18764e">$0.00</strong><small id="ccw-finance-income-count"></small></article>
+          <article style="background:white;border:1px solid #d8e2dc;border-radius:10px;padding:14px"><small>Pagos a lavadores</small><strong id="ccw-finance-washer-paid" style="display:block;font-size:25px">$0.00</strong><small id="ccw-finance-washer-count"></small></article>
+          <article style="background:white;border:1px solid #d8e2dc;border-radius:10px;padding:14px"><small>Gastos operativos</small><strong id="ccw-finance-expenses" style="display:block;font-size:25px">$0.00</strong><small id="ccw-finance-expense-count"></small></article>
+          <article style="background:#10251d;border:1px solid #10251d;border-radius:10px;padding:14px;color:white"><small>Disponible para la empresa</small><strong id="ccw-finance-net" style="display:block;font-size:25px;color:#bce8cb">$0.00</strong><small>Ingresos menos pagos y gastos</small></article>
+        </div>
+        <article style="background:#fff8e8;border:1px solid #ead9ad;border-radius:10px;padding:14px">
+          <strong>Comisiones pendientes de pago</strong><strong id="ccw-finance-pending" style="display:block;font-size:23px">$0.00</strong>
+          <small id="ccw-finance-pending-count">No se descuentan del disponible hasta registrar el pago.</small>
+        </article>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;background:white;border:1px solid #d8e2dc;border-radius:10px;padding:12px">
+          <label>Desde<input id="ccw-finance-from" type="date" value="2026-10-17" style="display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:5px"></label>
+          <label>Hasta<input id="ccw-finance-to" type="date" style="display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:5px"></label>
+          <button id="ccw-finance-refresh" type="button" style="align-self:end;padding:11px;background:#18764e;color:white;border:0;border-radius:8px;font-weight:bold">Actualizar resumen</button>
+        </div>
+        <p id="ccw-finance-message" role="status" style="margin:0">Consultando movimientos reales…</p>
+        <h4 style="margin:4px 0">Resumen semanal · lunes a domingo</h4>
+        <div style="overflow-x:auto;background:white;border:1px solid #d8e2dc;border-radius:10px">
+          <table style="width:100%;border-collapse:collapse;min-width:690px">
+            <thead><tr style="background:#eaf2ec;text-align:left"><th style="padding:9px">Semana</th><th style="padding:9px">Cobrado</th><th style="padding:9px">Lavadores pagados</th><th style="padding:9px">Gastos</th><th style="padding:9px">Disponible</th></tr></thead>
+            <tbody id="ccw-finance-weekly"><tr><td colspan="5" style="padding:12px">Cargando…</td></tr></tbody>
+          </table>
+        </div>
+        <h4 style="margin:4px 0">Registrar gasto operativo</h4>
         <form id="ccw-finance-expense-form" style="display:grid;gap:10px;background:white;border:1px solid #d8e2dc;border-radius:10px;padding:14px">
           <label>Fecha<input id="ccw-finance-date" type="date" required style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"></label>
           <label>Categoría<select id="ccw-finance-category" required style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px">
-            <option value="">Selecciona una categoría</option>
-            <option value="productos_quimicos">Productos químicos</option><option value="agua">Agua</option><option value="electricidad">Electricidad</option><option value="mantenimiento">Mantenimiento</option><option value="salarios">Salarios</option><option value="alquiler">Alquiler</option><option value="equipos">Equipos</option><option value="transporte">Transporte</option><option value="otros">Otros</option>
+            <option value="">Selecciona una categoría</option><option value="productos_quimicos">Productos químicos</option><option value="agua">Agua</option><option value="electricidad">Electricidad</option><option value="mantenimiento">Mantenimiento</option><option value="salarios">Salarios</option><option value="alquiler">Alquiler</option><option value="equipos">Equipos</option><option value="transporte">Transporte</option><option value="otros">Otros</option>
           </select></label>
           <label>Descripción<input id="ccw-finance-description" type="text" maxlength="500" required placeholder="Detalle del gasto" style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"></label>
           <label>Proveedor<input id="ccw-finance-vendor" type="text" maxlength="180" placeholder="Nombre del proveedor (opcional)" style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"></label>
@@ -2084,11 +2158,8 @@ function mostrarPanelAdmin(profile) {
           <label>Referencia o comprobante<input id="ccw-finance-reference" type="text" maxlength="500" placeholder="Número de transacción, folio o enlace (opcional)" style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"></label>
           <button id="ccw-finance-save" type="submit" style="padding:13px;background:#18764e;color:white;border:0;border-radius:8px;font-weight:bold">Guardar gasto</button>
         </form>
-        <p id="ccw-finance-message" role="status" style="margin:0">Registra un gasto para comenzar.</p>
-        <strong id="ccw-finance-expenses-total"></strong>
-        <h4 style="margin:4px 0">Historial de gastos</h4>
-        <button id="ccw-finance-refresh" type="button" style="padding:11px">Actualizar historial</button>
-        <div id="ccw-finance-expenses-list" style="display:grid;gap:8px"><p>El historial se consultará al abrir Finanzas.</p></div>
+        <h4 style="margin:4px 0">Historial de gastos registrados</h4>
+        <div id="ccw-finance-expenses-list" style="display:grid;gap:8px"><p>El historial se mostrará al consultar Finanzas.</p></div>
       </section>
       <section id="ccw-admin-reservas" class="ccw-admin-section" style="display:grid;gap:12px;background:#edf5ef;border-radius:12px;padding:16px">
         <h3 style="margin:0">Reservas de clientes</h3>
