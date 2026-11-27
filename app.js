@@ -248,9 +248,8 @@ function estiloBase() {
     holidayStyle.textContent = `
       #ccw-xmas-decor{position:fixed;z-index:99999;inset:0;pointer-events:none;display:flex;justify-content:space-between;align-items:stretch}
       .ccw-xmas-rail{width:clamp(54px,7.5vw,132px);min-width:54px;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:14px;padding:16px 5px;background:linear-gradient(180deg,rgba(10,55,35,.92),rgba(23,91,55,.88),rgba(10,55,35,.92));border-color:rgba(215,181,109,.85);border-style:solid;border-width:0 1px;box-shadow:0 0 18px rgba(0,0,0,.2);color:#ffe5a0;text-shadow:0 1px 5px #000}
-      .ccw-xmas-rail .ccw-xmas-message{writing-mode:vertical-rl;text-orientation:mixed;font-size:clamp(13px,1.5vw,20px);font-weight:900;letter-spacing:2px;color:#ffe6a1;text-shadow:0 0 10px rgba(255,220,130,.45);white-space:nowrap}
+      .ccw-xmas-rail .ccw-xmas-message{writing-mode:vertical-rl;text-orientation:upright;font-size:clamp(13px,1.5vw,20px);font-weight:900;letter-spacing:2px;color:#ffe6a1;text-shadow:0 0 10px rgba(255,220,130,.45);white-space:nowrap}
       .ccw-xmas-rail .ccw-xmas-icon{font-size:clamp(19px,2.4vw,30px);filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));animation:ccwXmasGlow 2s ease-in-out infinite alternate}
-      .ccw-xmas-rail.right .ccw-xmas-message{transform:rotate(180deg)}
       @keyframes ccwXmasGlow{from{opacity:.65}to{opacity:1;filter:drop-shadow(0 0 8px #ffe39a)}}
       @media(max-width:1100px){
         #ccw-xmas-decor{inset:0 0 auto 0;bottom:auto;justify-content:center;align-items:center}
