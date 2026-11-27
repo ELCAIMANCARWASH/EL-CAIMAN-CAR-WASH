@@ -2766,6 +2766,7 @@ const CCW_GIFT_URL = `${SUPABASE_URL}/functions/v1/certificados-regalo`;
 const CCW_GIFT_PRICES = {
   basica:{sedan:16,suv:20,"4x4":24,pickup:28},
   premium:{sedan:40,suv:50,"4x4":60,pickup:60},
+  premium_1:{sedan:20,suv:25,"4x4":30,pickup:30},
   interior:{sedan:60,suv:70,"4x4":90,pickup:80}
 };
 function mostrarCompraCertificado(){
@@ -2778,7 +2779,7 @@ function mostrarCompraCertificado(){
         <p style="margin:0;color:#52655a">Selecciona el certificado, realiza el pago por Yappy y adjunta el comprobante. Ana verificará el pago antes de emitir tu código.</p>
         <form id="ccw-gift-buy-form" style="display:grid;gap:12px">
           <label>Tipo de certificado<select id="ccw-gift-package" required style="display:block;width:100%;padding:12px;margin-top:5px">
-            <option value="">Selecciona</option><option value="basica">Lavada básica · 2 lavadas</option><option value="premium">Lavada premium · 2 lavadas</option><option value="interior">Limpieza de interior · 1 servicio</option>
+            <option value="">Selecciona</option><option value="basica">Lavada básica · 2 lavadas</option><option value="premium_1">Lavada premium · 1 lavada</option><option value="premium">Lavada premium · 2 lavadas</option><option value="interior">Limpieza de interior · 1 servicio</option>
           </select></label>
           <label>Tipo de vehículo<select id="ccw-gift-vehicle" required style="display:block;width:100%;padding:12px;margin-top:5px">
             <option value="">Selecciona</option><option value="sedan">Sedán</option><option value="suv">SUV</option><option value="4x4">4x4</option><option value="pickup">Pickup</option>
@@ -2826,7 +2827,7 @@ async function cargarCertificadosAdmin(){
     list.innerHTML=d.certificates.map(x=>`<article style="background:white;border:1px solid #d8e2dc;border-radius:10px;padding:14px;display:grid;gap:8px">
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>${escaparHTML(x.code)}</strong><b>${formatoPrecio(Number(x.amount))}</b></div>
       <div>${escaparHTML(x.customer_name)} · ${escaparHTML(x.customer_email)} · ${escaparHTML(x.customer_phone||"Sin teléfono")}</div>
-      <div>${escaparHTML(({basica:"Lavada básica (2)",premium:"Lavada premium (2)",interior:"Limpieza de interior (1)"})[x.package_type])} · ${escaparHTML(x.vehicle_type.toUpperCase())}</div>
+      <div>${escaparHTML(({basica:"Lavada básica (2)",premium:"Lavada premium (2)",premium_1:"Lavada premium (1)",interior:"Limpieza de interior (1)"})[x.package_type])} · ${escaparHTML(x.vehicle_type.toUpperCase())}</div>
       <div>Estado: <b>${escaparHTML(x.payment_status.toUpperCase())}</b> · Restantes: ${x.services_remaining}/${x.services_total}</div>
       <div>Fecha: ${new Date(x.created_at).toLocaleString("es-PA",{timeZone:"America/Panama"})}</div>
       ${x.receipt_url?`<a href="${escaparHTML(x.receipt_url)}" target="_blank" rel="noopener">Ver comprobante de Yappy</a>`:""}
