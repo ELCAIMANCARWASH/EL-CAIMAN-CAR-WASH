@@ -232,23 +232,38 @@ function estiloBase() {
     `;
     document.head.appendChild(style);
   }
-  // Decoración temporal de diciembre 2026; desaparece automáticamente el 01/01/2027.
+  // Decoración navideña temporal: visible desde el 27/11/2026 hasta el 31/12/2026.
+  // Un observador la vuelve a colocar cuando la aplicación reconstruye document.body.innerHTML.
   const panamaDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Panama", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const mostrarNavidad = panamaDate >= "2026-11-27" && panamaDate <= "2026-12-31";
+  document.getElementById("ccw-xmas-style")?.remove();
   document.getElementById("ccw-xmas-decor")?.remove();
-  if (panamaDate >= "2026-12-01" && panamaDate <= "2026-12-31") {
-    const holidayStyle = document.getElementById("ccw-xmas-style") || document.createElement("style");
+  if (window.ccwXmasObserver) {
+    window.ccwXmasObserver.disconnect();
+    window.ccwXmasObserver = null;
+  }
+  if (mostrarNavidad) {
+    const holidayStyle = document.createElement("style");
     holidayStyle.id = "ccw-xmas-style";
     holidayStyle.textContent = `
-      #ccw-xmas-decor{position:fixed;z-index:9999;top:0;left:0;right:0;pointer-events:none;text-align:center;padding:7px 8px;background:linear-gradient(90deg,rgba(16,37,29,.94),rgba(31,82,54,.94),rgba(16,37,29,.94));color:#fff4d6;font-size:clamp(12px,2.5vw,16px);font-weight:700;letter-spacing:1px;text-shadow:0 1px 4px #000;box-shadow:0 2px 10px rgba(0,0,0,.22);border-bottom:1px solid #c9a85b}
-      #ccw-xmas-decor .ccw-xmas-light{color:#f5d77e;animation:ccwXmasGlow 1.8s ease-in-out infinite alternate}
-      @keyframes ccwXmasGlow{from{opacity:.55}to{opacity:1;text-shadow:0 0 9px #ffe7a3}}
+      #ccw-xmas-decor{position:fixed;z-index:99999;top:0;left:0;right:0;pointer-events:none;display:flex;justify-content:center;align-items:center;gap:clamp(8px,2vw,22px);flex-wrap:wrap;text-align:center;padding:8px 10px;background:linear-gradient(90deg,rgba(12,48,32,.97),rgba(31,94,59,.97),rgba(12,48,32,.97));color:#fff4d6;font-size:clamp(13px,2.7vw,18px);font-weight:800;letter-spacing:1.2px;text-shadow:0 1px 5px #000;box-shadow:0 3px 14px rgba(0,0,0,.32);border-bottom:2px solid #d7b56d}
+      #ccw-xmas-decor .ccw-xmas-light{color:#ffe39a;animation:ccwXmasGlow 1.8s ease-in-out infinite alternate}
+      #ccw-xmas-decor .ccw-xmas-snow{font-size:1.25em}
+      @keyframes ccwXmasGlow{from{opacity:.65}to{opacity:1;text-shadow:0 0 12px #ffe7a3,0 0 20px #e8bd55}}
       @media(prefers-reduced-motion:reduce){#ccw-xmas-decor .ccw-xmas-light{animation:none}}
     `;
-    if (!holidayStyle.isConnected) document.head.appendChild(holidayStyle);
-    const decor = document.createElement("div");
-    decor.id = "ccw-xmas-decor";
-    decor.innerHTML = '<span>🎄</span> <span class="ccw-xmas-light">✨ FELICES FIESTAS ✨</span> <span>🎁</span> <span>❄️</span>';
-    document.body.appendChild(decor);
+    document.head.appendChild(holidayStyle);
+    const ponerDecoracion = () => {
+      if (!document.body || document.getElementById("ccw-xmas-decor")) return;
+      const decor = document.createElement("div");
+      decor.id = "ccw-xmas-decor";
+      decor.setAttribute("aria-hidden", "true");
+      decor.innerHTML = '<span>🎄</span><span class="ccw-xmas-light">✨ FELICES FIESTAS ✨</span><span>🎁</span><span class="ccw-xmas-snow">❄️</span><span>⭐</span>';
+      document.body.appendChild(decor);
+    };
+    ponerDecoracion();
+    window.ccwXmasObserver = new MutationObserver(ponerDecoracion);
+    window.ccwXmasObserver.observe(document.body, { childList: true });
   }
 }
 
