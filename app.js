@@ -1963,7 +1963,7 @@ function fechaHoyPanamaFinanzas() {
 
 function fechaPanamaFinanzas(value) {
   if (!value) return "";
-  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value))) return String(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return String(value);
   return new Date(value).toLocaleDateString("en-CA", { timeZone: "America/Panama" });
 }
 function fechaDesdeDiaFinanzas(value) {
