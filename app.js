@@ -2128,13 +2128,13 @@ function mostrarPanelAdmin(profile) {
   document.body.innerHTML = `
     ${cabecera("Panel administrativo")}
     <style>
-      .ccw-admin-layout{max-width:1440px;margin:0 auto;padding:20px;display:grid;grid-template-columns:245px minmax(0,1fr);gap:20px;align-items:start}
+      .ccw-admin-layout{width:calc(100% - 2 * (clamp(54px,7.5vw,132px) + 18px));max-width:1440px;box-sizing:border-box;margin:0 auto;padding:20px;display:grid;grid-template-columns:245px minmax(0,1fr);gap:20px;align-items:start}
       .ccw-admin-sidebar{position:sticky;top:12px;background:#10251d;color:white;border-radius:14px;padding:14px;display:grid;gap:7px}
       .ccw-admin-nav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px;border:0;border-radius:8px;background:transparent;color:white;font-size:14px;font-weight:700;cursor:pointer}
       .ccw-admin-nav[aria-current="page"]{background:#18764e}
       .ccw-admin-content{min-width:0;display:grid;gap:14px}
       .ccw-admin-section{min-width:0}
-      @media(max-width:760px){.ccw-admin-layout{grid-template-columns:1fr;padding:12px}.ccw-admin-sidebar{position:static}.ccw-admin-nav-wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.ccw-admin-nav{font-size:12px;padding:10px 8px}.ccw-admin-content{gap:12px}}
+      @media(max-width:760px){.ccw-admin-layout{width:100%;max-width:none;margin:0 auto;grid-template-columns:1fr;padding:12px}.ccw-admin-sidebar{position:static}.ccw-admin-nav-wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.ccw-admin-nav{font-size:12px;padding:10px 8px}.ccw-admin-content{gap:12px}}
       </style>
       <div class="ccw-admin-layout">
       <aside class="ccw-admin-sidebar"><strong style="padding:8px 10px;font-size:16px">MENÚ ADMINISTRATIVO</strong><nav class="ccw-admin-nav-wrap" style="display:grid;gap:5px">
