@@ -1963,6 +1963,7 @@ function fechaHoyPanamaFinanzas() {
 
 function fechaPanamaFinanzas(value) {
   if (!value) return "";
+  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value))) return String(value);
   return new Date(value).toLocaleDateString("en-CA", { timeZone: "America/Panama" });
 }
 function fechaDesdeDiaFinanzas(value) {
@@ -2269,6 +2270,8 @@ function mostrarPanelAdmin(profile) {
   document.getElementById("ccw-new-washer-date").value = fechaLocal;
   document.getElementById("ccw-plan-date").value = fechaLocal;
   document.getElementById("ccw-pin-date").value = fechaLocal;
+  document.getElementById("ccw-finance-to").value = fechaLocal;
+  document.getElementById("ccw-finance-date").value = fechaLocal;
   document.getElementById("ccw-create-washer").onclick = async () => {
     const msg = document.getElementById("ccw-washers-message");
     const name = document.getElementById("ccw-new-washer-name").value.trim();
