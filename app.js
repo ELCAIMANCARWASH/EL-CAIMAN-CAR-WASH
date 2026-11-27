@@ -232,8 +232,8 @@ function estiloBase() {
     `;
     document.head.appendChild(style);
   }
-  // Decoración navideña temporal: visible desde el 27/11/2026 hasta el 31/12/2026.
-  // Un observador la vuelve a colocar cuando la aplicación reconstruye document.body.innerHTML.
+  // Decoración navideña temporal: en los laterales desde el 27/11/2026 hasta el 31/12/2026.
+  // En pantallas pequeñas se conserva una franja superior para no cubrir el contenido.
   const panamaDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Panama", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const mostrarNavidad = panamaDate >= "2026-11-27" && panamaDate <= "2026-12-31";
   document.getElementById("ccw-xmas-style")?.remove();
@@ -246,11 +246,20 @@ function estiloBase() {
     const holidayStyle = document.createElement("style");
     holidayStyle.id = "ccw-xmas-style";
     holidayStyle.textContent = `
-      #ccw-xmas-decor{position:fixed;z-index:99999;top:0;left:0;right:0;pointer-events:none;display:flex;justify-content:center;align-items:center;gap:clamp(8px,2vw,22px);flex-wrap:wrap;text-align:center;padding:8px 10px;background:linear-gradient(90deg,rgba(12,48,32,.97),rgba(31,94,59,.97),rgba(12,48,32,.97));color:#fff4d6;font-size:clamp(13px,2.7vw,18px);font-weight:800;letter-spacing:1.2px;text-shadow:0 1px 5px #000;box-shadow:0 3px 14px rgba(0,0,0,.32);border-bottom:2px solid #d7b56d}
-      #ccw-xmas-decor .ccw-xmas-light{color:#ffe39a;animation:ccwXmasGlow 1.8s ease-in-out infinite alternate}
-      #ccw-xmas-decor .ccw-xmas-snow{font-size:1.25em}
-      @keyframes ccwXmasGlow{from{opacity:.65}to{opacity:1;text-shadow:0 0 12px #ffe7a3,0 0 20px #e8bd55}}
-      @media(prefers-reduced-motion:reduce){#ccw-xmas-decor .ccw-xmas-light{animation:none}}
+      #ccw-xmas-decor{position:fixed;z-index:99999;inset:0;pointer-events:none;display:flex;justify-content:space-between;align-items:stretch}
+      .ccw-xmas-rail{width:clamp(54px,7.5vw,132px);min-width:54px;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:14px;padding:16px 5px;background:linear-gradient(180deg,rgba(10,55,35,.92),rgba(23,91,55,.88),rgba(10,55,35,.92));border-color:rgba(215,181,109,.85);border-style:solid;border-width:0 1px;box-shadow:0 0 18px rgba(0,0,0,.2);color:#ffe5a0;text-shadow:0 1px 5px #000}
+      .ccw-xmas-rail .ccw-xmas-message{writing-mode:vertical-rl;text-orientation:mixed;font-size:clamp(13px,1.5vw,20px);font-weight:900;letter-spacing:2px;color:#ffe6a1;text-shadow:0 0 10px rgba(255,220,130,.45);white-space:nowrap}
+      .ccw-xmas-rail .ccw-xmas-icon{font-size:clamp(19px,2.4vw,30px);filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));animation:ccwXmasGlow 2s ease-in-out infinite alternate}
+      .ccw-xmas-rail.right .ccw-xmas-message{transform:rotate(180deg)}
+      @keyframes ccwXmasGlow{from{opacity:.65}to{opacity:1;filter:drop-shadow(0 0 8px #ffe39a)}}
+      @media(max-width:1100px){
+        #ccw-xmas-decor{inset:0 0 auto 0;bottom:auto;justify-content:center;align-items:center}
+        .ccw-xmas-rail{width:100%;min-width:0;min-height:52px;height:auto;flex-direction:row;justify-content:center;gap:clamp(8px,3vw,24px);padding:7px 10px;border-width:0 0 2px}
+        .ccw-xmas-rail .ccw-xmas-message{writing-mode:horizontal-tb;font-size:clamp(12px,2.5vw,17px);letter-spacing:1px}
+        .ccw-xmas-rail .ccw-xmas-icon{font-size:20px}
+        .ccw-xmas-rail.right{display:none}
+      }
+      @media(prefers-reduced-motion:reduce){.ccw-xmas-rail .ccw-xmas-icon{animation:none}}
     `;
     document.head.appendChild(holidayStyle);
     const ponerDecoracion = () => {
@@ -258,7 +267,7 @@ function estiloBase() {
       const decor = document.createElement("div");
       decor.id = "ccw-xmas-decor";
       decor.setAttribute("aria-hidden", "true");
-      decor.innerHTML = '<span>🎄</span><span class="ccw-xmas-light">✨ FELICES FIESTAS ✨</span><span>🎁</span><span class="ccw-xmas-snow">❄️</span><span>⭐</span>';
+      decor.innerHTML = '<div class="ccw-xmas-rail left"><span class="ccw-xmas-icon">🎄</span><span class="ccw-xmas-message">✨ FELICES FIESTAS ✨</span><span class="ccw-xmas-icon">🎁</span><span class="ccw-xmas-icon">❄️</span><span class="ccw-xmas-icon">⭐</span></div><div class="ccw-xmas-rail right"><span class="ccw-xmas-icon">⭐</span><span class="ccw-xmas-message">🎁 FELICES FIESTAS 🎄</span><span class="ccw-xmas-icon">❄️</span><span class="ccw-xmas-icon">✨</span></div>';
       document.body.appendChild(decor);
     };
     ponerDecoracion();
