@@ -1922,6 +1922,111 @@ async function guardarClienteDirectorioAdmin(event) {
   } catch (error) { msg.textContent = error.message; }
 }
 
+
+async function solicitudFinanzasAdmin(path, options = {}) {
+  const token = sessionStorage.getItem("ccw_access_token");
+  if (!token) throw new Error("La sesión administrativa venció. Inicia sesión nuevamente.");
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Prefer: options.method === "POST" ? "return=representation" : "return=minimal",
+      ...(options.headers || {})
+    }
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(body?.message || body?.details || "No se pudo guardar o consultar el gasto.");
+  return body;
+}
+
+const CCW_EXPENSE_CATEGORIES = {
+  productos_quimicos: "Productos químicos",
+  agua: "Agua",
+  electricidad: "Electricidad",
+  mantenimiento: "Mantenimiento",
+  salarios: "Salarios",
+  alquiler: "Alquiler",
+  equipos: "Equipos",
+  transporte: "Transporte",
+  otros: "Otros"
+};
+
+function fechaHoyPanamaFinanzas() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Panama", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+async function cargarGastosFinanzasAdmin() {
+  const list = document.getElementById("ccw-finance-expenses-list");
+  const message = document.getElementById("ccw-finance-message");
+  if (!list) return;
+  list.innerHTML = "<p>Consultando gastos registrados…</p>";
+  try {
+    const rows = await solicitudFinanzasAdmin("finance_expenses?select=id,expense_date,category,description,vendor,amount,payment_method,reference,created_at&order=expense_date.desc,created_at.desc&limit=100");
+    const expenses = Array.isArray(rows) ? rows : [];
+    const total = expenses.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+    const money = value => formatoPrecio(Number(value) || 0);
+    const methodNames = { efectivo: "Efectivo", yappy: "Yappy", ach: "ACH", tarjeta: "Tarjeta", otro: "Otro" };
+    const summary = document.getElementById("ccw-finance-expenses-total");
+    if (summary) summary.textContent = `Total de los últimos ${expenses.length} gastos registrados: ${money(total)}`;
+    list.innerHTML = expenses.map(row => `
+      <article style="background:white;border:1px solid #d8e2dc;border-radius:9px;padding:12px;display:grid;gap:5px">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong>${escaparHTML(CCW_EXPENSE_CATEGORIES[row.category] || row.category)}</strong><strong>${money(row.amount)}</strong></div>
+        <div style="font-size:13px;color:#52655a">${escaparHTML(row.expense_date || "Sin fecha")} · ${escaparHTML(methodNames[row.payment_method] || row.payment_method || "Sin método")}</div>
+        <div>${escaparHTML(row.description || "")}</div>
+        ${row.vendor ? `<div><strong>Proveedor:</strong> ${escaparHTML(row.vendor)}</div>` : ""}
+        ${row.reference ? `<div><strong>Referencia/comprobante:</strong> ${escaparHTML(row.reference)}</div>` : ""}
+      </article>`).join("") || "<p>Todavía no hay gastos registrados.</p>";
+    if (message) message.textContent = `Gastos encontrados: ${expenses.length}.`;
+  } catch (error) {
+    list.innerHTML = "";
+    if (message) message.textContent = error.message || "No se pudieron consultar los gastos.";
+  }
+}
+
+async function guardarGastoFinanzasAdmin(event) {
+  event.preventDefault();
+  const form = document.getElementById("ccw-finance-expense-form");
+  const button = document.getElementById("ccw-finance-save");
+  const message = document.getElementById("ccw-finance-message");
+  if (!form || !button || !message) return;
+  const expense = {
+    expense_date: document.getElementById("ccw-finance-date").value,
+    category: document.getElementById("ccw-finance-category").value,
+    description: document.getElementById("ccw-finance-description").value.trim(),
+    vendor: document.getElementById("ccw-finance-vendor").value.trim() || null,
+    amount: Number(document.getElementById("ccw-finance-amount").value),
+    payment_method: document.getElementById("ccw-finance-method").value,
+    reference: document.getElementById("ccw-finance-reference").value.trim() || null
+  };
+  if (!expense.expense_date || !expense.category || !expense.description || !Number.isFinite(expense.amount) || expense.amount <= 0 || !expense.payment_method) {
+    message.textContent = "Completa fecha, categoría, descripción, importe y método de pago. El importe debe ser mayor que cero.";
+    return;
+  }
+  button.disabled = true;
+  message.textContent = "Guardando gasto…";
+  try {
+    const saved = await solicitudFinanzasAdmin("finance_expenses", {
+      method: "POST",
+      body: JSON.stringify(expense)
+    });
+    if (!Array.isArray(saved) || !saved[0]?.id) throw new Error("Supabase no confirmó el registro del gasto.");
+    form.reset();
+    document.getElementById("ccw-finance-date").value = fechaHoyPanamaFinanzas();
+    message.textContent = "Gasto guardado correctamente.";
+    await cargarGastosFinanzasAdmin();
+  } catch (error) {
+    message.textContent = error.message || "No se pudo guardar el gasto.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function mostrarPanelAdmin(profile) {
   window.ccwAdminProfileCache = profile;
   estiloBase();
@@ -1941,6 +2046,7 @@ function mostrarPanelAdmin(profile) {
       <button class="ccw-admin-nav" data-admin-section="reservas" aria-current="page">▦ Reservas de clientes</button>
       <button class="ccw-admin-nav" data-admin-section="clientes">♧ Agenda de clientes</button>
       <button class="ccw-admin-nav" data-admin-section="comisiones">＄ Comisiones</button>
+      <button class="ccw-admin-nav" data-admin-section="finanzas">▤ Finanzas</button>
       <button class="ccw-admin-nav" data-admin-section="lavadores">♙ Registro de lavadores</button>
       <button class="ccw-admin-nav" data-admin-section="jornadas">◷ Jornada y disponibilidad</button>
       <button class="ccw-admin-nav" data-admin-section="pin">⚿ Generar PIN</button>
@@ -1961,6 +2067,28 @@ function mostrarPanelAdmin(profile) {
         <p id="ccw-commissions-message" role="status" style="margin:0"></p>
         <div id="ccw-commissions-summary" style="display:grid;gap:6px"></div>
         <div id="ccw-commissions-list" style="display:grid;gap:8px"></div>
+      </section>
+      <section id="ccw-admin-finanzas" class="ccw-admin-section" style="display:grid;gap:12px;background:#edf5ef;border-radius:12px;padding:16px">
+        <h3 style="margin:0">Finanzas · Registro de gastos</h3>
+        <p style="margin:0">Registra los gastos operativos de EL CAIMÁN CAR WASH. Los registros se guardan en Supabase y solo pueden consultarlos administradores activos.</p>
+        <form id="ccw-finance-expense-form" style="display:grid;gap:10px;background:white;border:1px solid #d8e2dc;border-radius:10px;padding:14px">
+          <label>Fecha<input id="ccw-finance-date" type="date" required style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"></label>
+          <label>Categoría<select id="ccw-finance-category" required style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px">
+            <option value="">Selecciona una categoría</option>
+            <option value="productos_quimicos">Productos químicos</option><option value="agua">Agua</option><option value="electricidad">Electricidad</option><option value="mantenimiento">Mantenimiento</option><option value="salarios">Salarios</option><option value="alquiler">Alquiler</option><option value="equipos">Equipos</option><option value="transporte">Transporte</option><option value="otros">Otros</option>
+          </select></label>
+          <label>Descripción<input id="ccw-finance-description" type="text" maxlength="500" required placeholder="Detalle del gasto" style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"></label>
+          <label>Proveedor<input id="ccw-finance-vendor" type="text" maxlength="180" placeholder="Nombre del proveedor (opcional)" style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"></label>
+          <label>Importe (USD)<input id="ccw-finance-amount" type="number" min="0.01" step="0.01" required placeholder="0.00" style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"></label>
+          <label>Método de pago<select id="ccw-finance-method" required style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"><option value="">Selecciona un método</option><option value="yappy">Yappy</option><option value="ach">ACH</option><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta</option><option value="otro">Otro</option></select></label>
+          <label>Referencia o comprobante<input id="ccw-finance-reference" type="text" maxlength="500" placeholder="Número de transacción, folio o enlace (opcional)" style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"></label>
+          <button id="ccw-finance-save" type="submit" style="padding:13px;background:#18764e;color:white;border:0;border-radius:8px;font-weight:bold">Guardar gasto</button>
+        </form>
+        <p id="ccw-finance-message" role="status" style="margin:0">Registra un gasto para comenzar.</p>
+        <strong id="ccw-finance-expenses-total"></strong>
+        <h4 style="margin:4px 0">Historial de gastos</h4>
+        <button id="ccw-finance-refresh" type="button" style="padding:11px">Actualizar historial</button>
+        <div id="ccw-finance-expenses-list" style="display:grid;gap:8px"><p>El historial se consultará al abrir Finanzas.</p></div>
       </section>
       <section id="ccw-admin-reservas" class="ccw-admin-section" style="display:grid;gap:12px;background:#edf5ef;border-radius:12px;padding:16px">
         <h3 style="margin:0">Reservas de clientes</h3>
@@ -2038,7 +2166,7 @@ function mostrarPanelAdmin(profile) {
       <p id="ccw-pin-message" role="status"></p></section>
       </main></div>`;
 
-  const adminSectionIds = { reservas: "ccw-admin-reservas", clientes: "ccw-admin-clientes", comisiones: "ccw-admin-comisiones", lavadores: "ccw-admin-lavadores", jornadas: "ccw-admin-jornadas", pin: "ccw-admin-pin", notificaciones: "ccw-admin-notificaciones" };
+  const adminSectionIds = { reservas: "ccw-admin-reservas", clientes: "ccw-admin-clientes", comisiones: "ccw-admin-comisiones", finanzas: "ccw-admin-finanzas", lavadores: "ccw-admin-lavadores", jornadas: "ccw-admin-jornadas", pin: "ccw-admin-pin", notificaciones: "ccw-admin-notificaciones" };
   function seleccionarSeccionAdmin(key) {
     Object.entries(adminSectionIds).forEach(([name, id]) => { const section = document.getElementById(id); if (section) section.style.display = name === key ? "grid" : "none"; });
     document.querySelectorAll("[data-admin-section]").forEach(btn => { if (btn.dataset.adminSection === key) btn.setAttribute("aria-current", "page"); else btn.removeAttribute("aria-current"); });
@@ -2046,6 +2174,7 @@ function mostrarPanelAdmin(profile) {
   document.querySelectorAll("[data-admin-section]").forEach(btn => btn.addEventListener("click", () => {
     seleccionarSeccionAdmin(btn.dataset.adminSection);
     if (btn.dataset.adminSection === "clientes") buscarClientesDirectorioAdmin();
+    if (btn.dataset.adminSection === "finanzas") cargarGastosFinanzasAdmin();
   }));
   document.getElementById("ccw-reservas-search").addEventListener("input", () => { ccwReservasPagina = 1; mostrarReservasAdmin(ccwReservasCache); });
   document.getElementById("ccw-reservas-filter").addEventListener("change", () => { ccwReservasPagina = 1; mostrarReservasAdmin(ccwReservasCache); });
@@ -2053,6 +2182,8 @@ function mostrarPanelAdmin(profile) {
   document.getElementById("ccw-reservas-prev").onclick = () => { ccwReservasPagina = Math.max(1, ccwReservasPagina - 1); mostrarReservasAdmin(ccwReservasCache); };
   document.getElementById("ccw-reservas-next").onclick = () => { ccwReservasPagina++; mostrarReservasAdmin(ccwReservasCache); };
   seleccionarSeccionAdmin("reservas");
+  document.getElementById("ccw-finance-expense-form").addEventListener("submit", guardarGastoFinanzasAdmin);
+  document.getElementById("ccw-finance-refresh").onclick = cargarGastosFinanzasAdmin;
   document.getElementById("ccw-customer-search").addEventListener("input", () => { ccwCustomerDirectoryPage = 1; buscarClientesDirectorioAdmin(); });
   document.getElementById("ccw-customer-import").onclick = importarClientesDesdeReservasAdmin;
   document.getElementById("ccw-customer-form").addEventListener("submit", guardarClienteDirectorioAdmin);
