@@ -285,6 +285,7 @@ function mostrarInicio(mensaje = "") {
       ${boton("Soy cliente · Reservar lavado", "ccw-cliente")}
       ${boton("Administración", "ccw-admin")}
       ${boton("Acceso del lavador", "ccw-lavador")}
+      ${boton("🎁 Certificado de regalo", "ccw-gift")}
       <p id="ccw-home-message" role="status">${escaparHTML(mensaje)}</p>
     </main>`;
 
@@ -300,6 +301,7 @@ function mostrarInicio(mensaje = "") {
     }
   };
   document.getElementById("ccw-lavador").onclick = () => mostrarLoginLavador();
+  document.getElementById("ccw-gift").onclick = () => mostrarCompraCertificado();
 }
 
 async function cargarCatalogoPublico() {
@@ -2099,6 +2101,7 @@ function mostrarPanelAdmin(profile) {
       <button class="ccw-admin-nav" data-admin-section="clientes">♧ Agenda de clientes</button>
       <button class="ccw-admin-nav" data-admin-section="comisiones">＄ Comisiones</button>
       <button class="ccw-admin-nav" data-admin-section="finanzas">▤ Finanzas</button>
+      <button class="ccw-admin-nav" data-admin-section="certificados">🎁 Certificados</button>
       <button class="ccw-admin-nav" data-admin-section="lavadores">♙ Registro de lavadores</button>
       <button class="ccw-admin-nav" data-admin-section="jornadas">◷ Jornada y disponibilidad</button>
       <button class="ccw-admin-nav" data-admin-section="pin">⚿ Generar PIN</button>
@@ -2161,6 +2164,22 @@ function mostrarPanelAdmin(profile) {
         </form>
         <h4 style="margin:4px 0">Historial de gastos registrados</h4>
         <div id="ccw-finance-expenses-list" style="display:grid;gap:8px"><p>El historial se mostrará al consultar Finanzas.</p></div>
+      </section>
+      <section id="ccw-admin-certificados" class="ccw-admin-section" style="display:grid;gap:12px;background:#edf5ef;border-radius:12px;padding:16px">
+        <h3 style="margin:0">Certificados de regalo</h3>
+        <p style="margin:0">Revisa los comprobantes de Yappy, aprueba o rechaza pagos y canjea códigos válidos.</p>
+        <button id="ccw-gift-refresh" type="button" style="padding:11px;background:#18764e;color:white;border:0;border-radius:8px;font-weight:bold">Actualizar certificados</button>
+        <p id="ccw-gift-admin-message" role="status"></p>
+        <div id="ccw-gift-admin-list" style="display:grid;gap:10px"></div>
+        <hr style="width:100%;border:0;border-top:1px solid #d0ded5">
+        <h4 style="margin:0">Canjear certificado</h4>
+        <form id="ccw-gift-redeem-form" style="display:grid;gap:9px;background:white;padding:14px;border-radius:10px">
+          <label>Código único<input id="ccw-gift-redeem-code" required placeholder="CAI-XXXXXXXXXX" style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"></label>
+          <label>Servicio que se canjea<input id="ccw-gift-redeem-service" required placeholder="Ej. Lavada básica" style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"></label>
+          <label>Tipo de vehículo<select id="ccw-gift-redeem-vehicle" required style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"><option value="">Selecciona</option><option value="sedan">Sedán</option><option value="suv">SUV</option><option value="4x4">4x4</option><option value="pickup">Pickup</option></select></label>
+          <label>Observaciones<input id="ccw-gift-redeem-notes" placeholder="Opcional" style="display:block;width:100%;box-sizing:border-box;padding:11px;margin-top:5px"></label>
+          <button type="submit" style="padding:12px;background:#18764e;color:white;border:0;border-radius:8px;font-weight:bold">Validar y canjear</button>
+        </form>
       </section>
       <section id="ccw-admin-reservas" class="ccw-admin-section" style="display:grid;gap:12px;background:#edf5ef;border-radius:12px;padding:16px">
         <h3 style="margin:0">Reservas de clientes</h3>
@@ -2238,7 +2257,7 @@ function mostrarPanelAdmin(profile) {
       <p id="ccw-pin-message" role="status"></p></section>
       </main></div>`;
 
-  const adminSectionIds = { reservas: "ccw-admin-reservas", clientes: "ccw-admin-clientes", comisiones: "ccw-admin-comisiones", finanzas: "ccw-admin-finanzas", lavadores: "ccw-admin-lavadores", jornadas: "ccw-admin-jornadas", pin: "ccw-admin-pin", notificaciones: "ccw-admin-notificaciones" };
+  const adminSectionIds = { reservas: "ccw-admin-reservas", clientes: "ccw-admin-clientes", comisiones: "ccw-admin-comisiones", finanzas: "ccw-admin-finanzas", certificados: "ccw-admin-certificados", lavadores: "ccw-admin-lavadores", jornadas: "ccw-admin-jornadas", pin: "ccw-admin-pin", notificaciones: "ccw-admin-notificaciones" };
   function seleccionarSeccionAdmin(key) {
     Object.entries(adminSectionIds).forEach(([name, id]) => { const section = document.getElementById(id); if (section) section.style.display = name === key ? "grid" : "none"; });
     document.querySelectorAll("[data-admin-section]").forEach(btn => { if (btn.dataset.adminSection === key) btn.setAttribute("aria-current", "page"); else btn.removeAttribute("aria-current"); });
@@ -2247,6 +2266,7 @@ function mostrarPanelAdmin(profile) {
     seleccionarSeccionAdmin(btn.dataset.adminSection);
     if (btn.dataset.adminSection === "clientes") buscarClientesDirectorioAdmin();
     if (btn.dataset.adminSection === "finanzas") cargarGastosFinanzasAdmin();
+    if (btn.dataset.adminSection === "certificados") cargarCertificadosAdmin();
   }));
   document.getElementById("ccw-reservas-search").addEventListener("input", () => { ccwReservasPagina = 1; mostrarReservasAdmin(ccwReservasCache); });
   document.getElementById("ccw-reservas-filter").addEventListener("change", () => { ccwReservasPagina = 1; mostrarReservasAdmin(ccwReservasCache); });
@@ -2256,6 +2276,8 @@ function mostrarPanelAdmin(profile) {
   seleccionarSeccionAdmin("reservas");
   document.getElementById("ccw-finance-expense-form").addEventListener("submit", guardarGastoFinanzasAdmin);
   document.getElementById("ccw-finance-refresh").onclick = cargarGastosFinanzasAdmin;
+  document.getElementById("ccw-gift-refresh").onclick = cargarCertificadosAdmin;
+  document.getElementById("ccw-gift-redeem-form").addEventListener("submit", canjearCertificadoAdmin);
   document.getElementById("ccw-customer-search").addEventListener("input", () => { ccwCustomerDirectoryPage = 1; buscarClientesDirectorioAdmin(); });
   document.getElementById("ccw-customer-import").onclick = importarClientesDesdeReservasAdmin;
   document.getElementById("ccw-customer-form").addEventListener("submit", guardarClienteDirectorioAdmin);
@@ -2705,3 +2727,86 @@ document.addEventListener("DOMContentLoaded", async () => {
     mostrarInicio();
   }
 });
+
+// CERTIFICADOS DE REGALO — compra pública y control administrativo.
+const CCW_GIFT_URL = `${SUPABASE_URL}/functions/v1/certificados-regalo`;
+const CCW_GIFT_PRICES = {
+  basica:{sedan:16,suv:20,"4x4":24,pickup:28},
+  premium:{sedan:40,suv:50,"4x4":60,pickup:60},
+  interior:{sedan:60,suv:70,"4x4":90,pickup:80}
+};
+function mostrarCompraCertificado(){
+  estiloBase();
+  document.body.innerHTML=`
+    ${cabecera("Certificados de regalo")}
+    <main style="max-width:680px;margin:24px auto;padding:16px;display:grid;gap:14px">
+      <section style="background:white;border-radius:14px;padding:20px;display:grid;gap:12px">
+        <h2 style="margin:0">Regala una experiencia de limpieza</h2>
+        <p style="margin:0;color:#52655a">Selecciona el certificado, realiza el pago por Yappy y adjunta el comprobante. Ana verificará el pago antes de emitir tu código.</p>
+        <form id="ccw-gift-buy-form" style="display:grid;gap:12px">
+          <label>Tipo de certificado<select id="ccw-gift-package" required style="display:block;width:100%;padding:12px;margin-top:5px">
+            <option value="">Selecciona</option><option value="basica">Lavada básica · 2 lavadas</option><option value="premium">Lavada premium · 2 lavadas</option><option value="interior">Limpieza de interior · 1 servicio</option>
+          </select></label>
+          <label>Tipo de vehículo<select id="ccw-gift-vehicle" required style="display:block;width:100%;padding:12px;margin-top:5px">
+            <option value="">Selecciona</option><option value="sedan">Sedán</option><option value="suv">SUV</option><option value="4x4">4x4</option><option value="pickup">Pickup</option>
+          </select></label>
+          <div id="ccw-gift-price" style="background:#edf5ef;padding:14px;border-radius:10px;font-size:22px;font-weight:bold">Total: —</div>
+          <label>Nombre del comprador / destinatario<input id="ccw-gift-name" required maxlength="180" style="display:block;width:100%;padding:12px;box-sizing:border-box;margin-top:5px"></label>
+          <label>Correo electrónico para recibir el certificado<input id="ccw-gift-email" type="email" required maxlength="254" style="display:block;width:100%;padding:12px;box-sizing:border-box;margin-top:5px"></label>
+          <label>Teléfono (opcional)<input id="ccw-gift-phone" maxlength="40" style="display:block;width:100%;padding:12px;box-sizing:border-box;margin-top:5px"></label>
+          <div style="border:1px solid #d8e2dc;border-radius:10px;padding:14px;background:#f8fbf8">
+            <strong>Pago por Yappy</strong><p style="margin:8px 0 2px">Titular: <b>Ana Abedanck</b></p><p style="margin:2px 0;font-size:24px;font-weight:bold;color:#18764e">6279-4362</p>
+            <p style="margin:8px 0 0;color:#52655a">Envía el monto exacto y adjunta el comprobante a continuación.</p>
+          </div>
+          <label>Adjuntar comprobante (JPG, PNG, WEBP o PDF · máximo 5 MB)<input id="ccw-gift-receipt" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf" style="display:block;width:100%;padding:10px;margin-top:5px"></label>
+          <button id="ccw-gift-submit" type="submit" style="padding:14px;background:#18764e;color:white;border:0;border-radius:8px;font-weight:bold">Enviar comprobante</button>
+          <p id="ccw-gift-buy-message" role="status"></p>
+        </form>
+        <button id="ccw-gift-back" type="button" style="padding:12px;background:#e8f2ec;border:0;border-radius:8px;font-weight:bold">Volver al inicio</button>
+      </section>
+    </main>`;
+  const pkg=document.getElementById("ccw-gift-package"), veh=document.getElementById("ccw-gift-vehicle"), price=document.getElementById("ccw-gift-price");
+  const update=()=>{const amount=CCW_GIFT_PRICES[pkg.value]?.[veh.value];price.textContent=amount?("Total a pagar: "+formatoPrecio(amount)):"Total: —";};
+  pkg.onchange=update;veh.onchange=update;
+  document.getElementById("ccw-gift-back").onclick=()=>mostrarInicio();
+  document.getElementById("ccw-gift-buy-form").onsubmit=async e=>{
+    e.preventDefault();const msg=document.getElementById("ccw-gift-buy-message"),btn=document.getElementById("ccw-gift-submit");
+    const amount=CCW_GIFT_PRICES[pkg.value]?.[veh.value];if(!amount){msg.textContent="Selecciona el certificado y vehículo.";return;}
+    const file=document.getElementById("ccw-gift-receipt").files[0];if(!file){msg.textContent="Adjunta el comprobante de Yappy.";return;}
+    const fd=new FormData();fd.append("customer_name",document.getElementById("ccw-gift-name").value);fd.append("customer_email",document.getElementById("ccw-gift-email").value);fd.append("customer_phone",document.getElementById("ccw-gift-phone").value);fd.append("package_type",pkg.value);fd.append("vehicle_type",veh.value);fd.append("receipt",file);
+    btn.disabled=true;btn.textContent="Enviando…";msg.textContent="Registrando la solicitud y guardando el comprobante…";
+    try{const r=await fetch(CCW_GIFT_URL,{method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY},body:fd});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"No se pudo registrar el pago.");msg.innerHTML="Comprobante recibido. Tu solicitud está pendiente de verificación.<br><b>Referencia de solicitud: "+escaparHTML(d.code)+"</b><br>El código de canje llegará al correo cuando Ana apruebe el pago.";document.getElementById("ccw-gift-buy-form").reset();price.textContent="Total: —";}
+    catch(err){msg.textContent=err.message||"No se pudo enviar el comprobante.";}
+    finally{btn.disabled=false;btn.textContent="Enviar comprobante";}
+  };
+}
+async function llamarCertificadosAdmin(body){
+  const token=sessionStorage.getItem("ccw_access_token");if(!token)throw new Error("Inicia sesión como administradora.");
+  const r=await fetch(CCW_GIFT_URL,{method:"POST",headers:{...headers,Authorization:"Bearer "+token},body:JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw new Error(d.error||"No se pudo completar la operación.");return d;
+}
+async function cargarCertificadosAdmin(){
+  const msg=document.getElementById("ccw-gift-admin-message"),list=document.getElementById("ccw-gift-admin-list");if(!list)return;
+  msg.textContent="Consultando certificados…";list.innerHTML="";
+  try{const d=await llamarCertificadosAdmin({action:"listar"});msg.textContent="Certificados registrados: "+d.certificates.length;
+    if(!d.certificates.length){list.innerHTML="<p>No hay certificados registrados todavía.</p>";return;}
+    list.innerHTML=d.certificates.map(x=>`<article style="background:white;border:1px solid #d8e2dc;border-radius:10px;padding:14px;display:grid;gap:8px">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>${escaparHTML(x.code)}</strong><b>${formatoPrecio(Number(x.amount))}</b></div>
+      <div>${escaparHTML(x.customer_name)} · ${escaparHTML(x.customer_email)} · ${escaparHTML(x.customer_phone||"Sin teléfono")}</div>
+      <div>${escaparHTML(({basica:"Lavada básica (2)",premium:"Lavada premium (2)",interior:"Limpieza de interior (1)"})[x.package_type])} · ${escaparHTML(x.vehicle_type.toUpperCase())}</div>
+      <div>Estado: <b>${escaparHTML(x.payment_status.toUpperCase())}</b> · Restantes: ${x.services_remaining}/${x.services_total}</div>
+      <div>Fecha: ${new Date(x.created_at).toLocaleString("es-PA",{timeZone:"America/Panama"})}</div>
+      ${x.receipt_url?`<a href="${escaparHTML(x.receipt_url)}" target="_blank" rel="noopener">Ver comprobante de Yappy</a>`:""}
+      ${x.payment_status==="pendiente"?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-gift-approve="${x.id}" style="padding:10px;background:#18764e;color:white;border:0;border-radius:7px">Aprobar y enviar certificado</button><button type="button" data-gift-reject="${x.id}" style="padding:10px;background:#a63b35;color:white;border:0;border-radius:7px">Rechazar</button></div>`:""}
+      ${x.payment_status==="aprobado"?`<button type="button" data-gift-resend="${x.id}" style="padding:10px;background:#e8f2ec;border:0;border-radius:7px">Reenviar certificado por correo</button>`:""}
+    </article>`).join("");
+    list.querySelectorAll("[data-gift-approve]").forEach(b=>b.onclick=async()=>{if(!confirm("¿Confirmas que el pago Yappy fue verificado? Se enviará el certificado al correo del cliente."))return;try{const r=await llamarCertificadosAdmin({action:"aprobar",id:b.dataset.giftApprove});msg.textContent=r.message+(r.email_sent===false?" "+(r.email_error||""):"");await cargarCertificadosAdmin();}catch(e){msg.textContent=e.message;}});
+    list.querySelectorAll("[data-gift-reject]").forEach(b=>b.onclick=async()=>{const reason=prompt("Motivo del rechazo (opcional):")||"Comprobante no validado.";try{const r=await llamarCertificadosAdmin({action:"rechazar",id:b.dataset.giftReject,reason});msg.textContent=r.message;await cargarCertificadosAdmin();}catch(e){msg.textContent=e.message;}});
+    list.querySelectorAll("[data-gift-resend]").forEach(b=>b.onclick=async()=>{try{await llamarCertificadosAdmin({action:"reenviar",id:b.dataset.giftResend});msg.textContent="Certificado reenviado.";await cargarCertificadosAdmin();}catch(e){msg.textContent=e.message;}});
+  }catch(e){msg.textContent=e.message;}
+}
+async function canjearCertificadoAdmin(e){
+  e.preventDefault();const msg=document.getElementById("ccw-gift-admin-message");msg.textContent="Validando código…";
+  try{const d=await llamarCertificadosAdmin({action:"canjear",code:document.getElementById("ccw-gift-redeem-code").value,service_description:document.getElementById("ccw-gift-redeem-service").value,vehicle_type:document.getElementById("ccw-gift-redeem-vehicle").value,notes:document.getElementById("ccw-gift-redeem-notes").value});msg.textContent="Canje registrado. Servicios restantes: "+d.remaining+" de "+d.total+".";document.getElementById("ccw-gift-redeem-form").reset();await cargarCertificadosAdmin();}
+  catch(err){msg.textContent=err.message;}
+}
