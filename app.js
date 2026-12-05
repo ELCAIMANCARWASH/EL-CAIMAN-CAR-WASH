@@ -1451,17 +1451,51 @@ async function actualizarComisionesAdmin() {
 async function activarNotificacionesAdmin() {
   const output = document.getElementById("ccw-push-message");
   const button = document.getElementById("ccw-push-enable");
+  if (!output || !button) return;
+
+  let etapa = "comprobación inicial";
   button.disabled = true;
-  output.textContent = "Activando notificaciones…";
+  output.textContent = "Preparando notificaciones…";
+
   try {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-      throw new Error("Este navegador no admite notificaciones push. En iPhone, abre la app desde su icono de la pantalla de inicio.");
+    const token = sessionStorage.getItem("ccw_access_token");
+    if (!token) throw new Error("La sesión caducó. Cierra sesión y vuelve a entrar.");
+
+    const esIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const instaladaEnInicio = window.navigator.standalone === true ||
+      window.matchMedia("(display-mode: standalone)").matches;
+
+    if (esIOS && !instaladaEnInicio) {
+      throw new Error("En iPhone, abre EL CAIMÁN desde su icono de la pantalla de inicio.");
     }
-    if (!window.isSecureContext) throw new Error("Abre el sitio mediante HTTPS.");
-    const permission = await Notification.requestPermission();
-    if (permission !== "granted") throw new Error("No se concedió permiso para notificaciones.");
-    const registration = await navigator.serviceWorker.register("./sw.js");
+    if (!window.isSecureContext) throw new Error("Las notificaciones requieren una conexión HTTPS.");
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      throw new Error("Este navegador no ofrece Web Push. Actualiza iOS y abre la aplicación instalada.");
+    }
+
+    if (Notification.permission === "denied") {
+      throw new Error("Las notificaciones están bloqueadas para esta aplicación. En el iPhone ve a Ajustes > Notificaciones > EL CAIMAN CAR WASH y permite las notificaciones.");
+    }
+
+    etapa = "solicitud del permiso del iPhone";
+    output.textContent = "Solicitando permiso de notificaciones…";
+    let permission = Notification.permission;
+    if (permission === "default") permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      throw new Error("No se concedió el permiso. Revisa Ajustes > Notificaciones en el iPhone.");
+    }
+
+    etapa = "registro del Service Worker";
+    output.textContent = "Preparando el servicio de notificaciones…";
+    const registration = await navigator.serviceWorker.register(new URL("./sw.js", window.location.href), { scope: "./" });
     await navigator.serviceWorker.ready;
+    if (!registration.active && !registration.waiting && !registration.installing) {
+      throw new Error("El servicio de notificaciones no pudo activarse. Cierra y vuelve a abrir la aplicación.");
+    }
+
+    etapa = "suscripción Push";
+    output.textContent = "Registrando este teléfono…";
     let subscription = await registration.pushManager.getSubscription();
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
@@ -1469,18 +1503,25 @@ async function activarNotificacionesAdmin() {
         applicationServerKey: base64UrlToUint8Array(VAPID_PUBLIC_KEY)
       });
     }
-    const token = sessionStorage.getItem("ccw_access_token");
-    if (!token) throw new Error("La sesión caducó. Cierra sesión y vuelve a entrar.");
-    const response = await fetch(`${SUPABASE_URL}/functions/v1/notificaciones`, {
+
+    etapa = "registro seguro en Supabase";
+    const response = await fetch(SUPABASE_URL + "/functions/v1/notificaciones", {
       method: "POST",
-      headers: { ...headers, Authorization: `Bearer ${token}` },
+      headers: { ...headers, Authorization: "Bearer " + token },
       body: JSON.stringify({ action: "registrar_dispositivo", subscription: subscription.toJSON() })
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "No se pudo registrar este iPhone en Supabase.");
+    if (!response.ok) {
+      throw new Error(data.error || "Supabase rechazó el registro (HTTP " + response.status + ").");
+    }
+
     output.textContent = "Notificaciones activadas en este dispositivo.";
   } catch (error) {
-    output.textContent = error.message || "No se pudieron activar las notificaciones.";
+    const detail = error && error.message ? error.message : String(error);
+    console.error("Error al activar notificaciones:", etapa, error);
+    output.textContent = detail === "Load failed"
+      ? "No se pudo conectar durante: " + etapa + ". Comprueba la conexión del iPhone e inténtalo otra vez."
+      : detail;
   } finally {
     button.disabled = false;
   }
